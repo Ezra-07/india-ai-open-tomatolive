@@ -9,6 +9,7 @@
     "start": "node dist/main.js",
     "worker": "node dist/worker.js",
     "dev": "tsx watch src/main.ts",
+    "smoke": "node scripts/smoke.mjs",
     "test:browser": "node scripts/browser.mjs",
     "test:capacity": "node scripts/capacity.mjs",
     "web": "vite web --port 5173",

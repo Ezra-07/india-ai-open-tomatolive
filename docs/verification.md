@@ -24,6 +24,24 @@ docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U tomato -d tomato < scrip
 - A headless Chrome test followed one paid order across all four roles. It checked mobile and desktop layouts, the customer SSE status, a support answer, admin visibility, pickup and delivery. The test detected no JavaScript exceptions or horizontal overflow at the checked widths.
 - The fallback PostgreSQL earthdistance implementation also completed 300 and 200 orders locally with zero simulator-reported duplicate assignments and capacity violations.
 
+## Reproduction
+
+Run these commands from the repository root after the [local setup](../README.md#quick-start). The [HTTP smoke check](../scripts/smoke.mjs) verifies the public pages, exact OpenAPI paths and headers, an isolated delivery, webhook rejection and replay handling, SSE position changes, both tool names and the final order. It also passed on a second Compose project initialized with fresh credentials and storage.
+
+```sh
+npm ci
+npm run smoke
+npm test
+npm run test:browser
+npm run simulate -- 200 15
+npm run simulate -- 300 120
+npm run test:capacity
+node scripts/recovery.mjs
+docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U tomato -d tomato < scripts/audit.sql
+```
+
+The [simulator](../scripts/simulator.mjs) reports client-observed order counts and acceptance latency. The [SQL audit](../scripts/audit.sql) separately measures first-offer latency and checks committed reservation intervals. It lists markets with at least 200 orders. The [capacity check](../scripts/capacity.mjs) and [restart check](../scripts/recovery.mjs) change test state and should run on a disposable local stack.
+
 ## UI captures
 
 [Desktop landing](landing.png) · [Phone landing](mobile.png) · [Menu and cart](cart.png) · [Kitchen](kitchen.png) · [Offer](offer.png) · [Live order](tracking.png) · [Operations](ops.png)

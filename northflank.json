@@ -9,7 +9,8 @@
     "GIT_BRANCH": "main"
   },
   "argumentOverrides": {
-    "JWT_SECRET": "${fn.randomSecret(64)}"
+    "JWT_SECRET": "${fn.randomSecret(64)}",
+    "WEBHOOK_SECRET": "${fn.randomSecret(64)}"
   },
   "spec": {
     "kind": "Workflow",
@@ -48,8 +49,7 @@
               "RUN_WORKER": "true",
               "WORKER_CONCURRENCY": "4",
               "ENABLE_EVAL": "true",
-              "ENABLE_DEMO": "true",
-              "WEBHOOK_SECRET": "whsec_aiopen_r2_test"
+              "ENABLE_DEMO": "true"
             },
             "healthChecks": [
               {
@@ -75,7 +75,7 @@
             "secretType": "environment",
             "priority": 10,
             "restrictions": {"restricted":true,"nfObjects":[{"id":"${refs.app.id}","type":"service"}]},
-            "secrets": {"variables":{"JWT_SECRET":"${args.JWT_SECRET}"},"files":{}},
+            "secrets": {"variables":{"JWT_SECRET":"${args.JWT_SECRET}", "WEBHOOK_SECRET":"${args.WEBHOOK_SECRET}"},"files":{}},
             "addonDependencies": [
               {"addonId":"${refs.db.id}","keys":[{"keyName":"POSTGRES_URI","aliases":["DATABASE_URL"]}]}
             ]

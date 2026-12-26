@@ -2,6 +2,18 @@ import { OpenAPIObject } from "@nestjs/swagger";
 const id = "a3c3b1e5-fbe4-4532-bc57-4d1b776f7e21";
 const near = { lat: 12.9716, lng: 77.5946 };
 const order = { id, status: "PLACED", total: 34900, payment: "PENDING" };
+const moving = {
+  ...order,
+  status: "PICKED_UP",
+  payment: "PAID",
+  dispatch: "ASSIGNED",
+  rider_id: id,
+  rider_online: true,
+  rider_location: { ...near, seen_at: "2026-12-26T10:00:00.000Z" },
+  eta_minutes: 8,
+  delay_reason: null,
+  late: false,
+};
 const examples: Record<string, any> = {
   "/api/eval/actors": {
     riders: 2,
@@ -26,16 +38,25 @@ const responses: Record<string, any> = {
     customers: [{ id, token: "JWT" }],
     restaurants: [{ id, token: "JWT" }],
   },
-  get: order,
+  get: moving,
   place: order,
-  status: order,
+  status: { ...order, status: "ACCEPTED", payment: "PAID" },
   list: { orders: [order] },
   offers: { offers: [{ offer_id: id, order_id: id }] },
-  accept: { ...order, status: "READY", rider_id: id },
+  accept: {
+    ...order,
+    status: "READY",
+    payment: "PAID",
+    dispatch: "ASSIGNED",
+    rider_id: id,
+  },
   location: { rider_id: id, ...near, online: true },
   webhook: { order_id: id, payment: "PAID" },
   ask: {
-    answer: "The restaurant is preparing your order.",
+    answer:
+      "The restaurant is preparing your order. Estimated arrival in 15 min.",
+    tools: ["get_order"],
+    model: "local-bayes",
     order_status: "ACCEPTED",
     eta_minutes: 15,
     delay_reason: null,
@@ -59,10 +80,35 @@ export function contracts(doc: OpenAPIObject) {
       const op = entry?.[verb];
       if (!op) continue;
       const key = op.operationId!.split("_").pop()!;
+      // Nest discovers both @Headers and @ApiHeader for these inputs.
+      // Show one canonical header in Swagger's interactive request form.
+      const header =
+        key === "place"
+          ? "Idempotency-Key"
+          : key === "webhook"
+            ? "X-Signature"
+            : null;
+      if (
+        header &&
+        op.parameters?.some((p) => "name" in p && p.name === header)
+      )
+        op.parameters = op.parameters.filter(
+          (p) =>
+            !(
+              "name" in p &&
+              p.in === "header" &&
+              p.name === header.toLowerCase()
+            ),
+        );
       const sample = examples[path];
       if (sample && verb === "post") {
         const s = schema(sample);
         s.required = Object.keys(sample);
+        if (key === "ask") {
+          s.properties.question.maxLength = 500;
+          op.description =
+            "Customer or session admin. Calls get_order for location and status, or explain_delay for the delay signal and supporting event.";
+        }
         if (key === "location") {
           s.properties.online = { type: "boolean", default: true };
           s.properties.timestamp = {
@@ -106,8 +152,28 @@ export function contracts(doc: OpenAPIObject) {
       }
       if (responses[key])
         Object.values(op.responses).forEach((r: any) => {
+          const body = schema(responses[key]);
+          if (["get", "ask"].includes(key))
+            body.properties.eta_minutes.nullable = true;
+          if (key === "get") {
+            body.properties.rider_location.nullable = true;
+            body.properties.rider_id.nullable = true;
+          }
+          if (key === "ask") {
+            body.properties.tools.items.enum = ["get_order", "explain_delay"];
+            body.properties.evidence = {
+              ...schema({
+                id: "11",
+                kind: "OFFER_TIMEOUT",
+                at: "2026-12-26T10:00:00.000Z",
+              }),
+              nullable: true,
+              description:
+                "Latest matching dispatch event when explain_delay runs.",
+            };
+          }
           r.content = {
-            "application/json": { schema: schema(responses[key]) },
+            "application/json": { schema: body, example: responses[key] },
           };
         });
       if (key === "track")
@@ -117,7 +183,7 @@ export function contracts(doc: OpenAPIObject) {
             "text/event-stream": {
               schema: {
                 type: "string",
-                example: "data: " + JSON.stringify(order) + "\n\n",
+                example: "data: " + JSON.stringify(moving) + "\n\n",
               },
             },
           },

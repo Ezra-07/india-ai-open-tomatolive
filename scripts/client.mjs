@@ -69,10 +69,9 @@ export function signed(o, t = Math.floor(Date.now() / 1000)) {
     null,
     2,
   );
-  const v = createHmac(
-    "sha256",
-    process.env.WEBHOOK_SECRET || "whsec_aiopen_r2_test",
-  )
+  if (!process.env.WEBHOOK_SECRET)
+    throw Error("Set WEBHOOK_SECRET for this test environment.");
+  const v = createHmac("sha256", process.env.WEBHOOK_SECRET)
     .update(t + "." + body)
     .digest("hex");
   return [
