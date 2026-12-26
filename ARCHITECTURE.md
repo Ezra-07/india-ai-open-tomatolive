@@ -147,9 +147,11 @@ Distances use great-circle segments. The multiplier approximates road distance. 
 
 `POST /api/support/ask` checks access before selecting a tool. The [router](src/intent.ts) selects only `get_order` or `explain_delay`. Both tools perform a second authorized read using the request's order ID. The second tool also returns the latest matching dispatch event, if present. The server assembles the answer from those facts. Model output cannot set the order ID, modify an order or supply a status.
 
-When configured, the API calls Cloudflare Workers AI directly or through a [private Worker](ai/worker.js). Both use the same [IBM Granite tool definitions](src/model.ts). The only request-specific content sent for inference is the question text. The service omits stored order details, tokens and location data. It accepts one recognized tool name and ignores generated arguments and free text.
+The Azure deployment calls Cloudflare Workers AI directly. The optional [private Worker](ai/worker.js) uses the same [IBM Granite tool definitions](src/model.ts). The only request-specific content sent for inference is the question text. The service omits stored order details, customer tokens and location data. It accepts one recognized tool name and ignores generated arguments and free text.
 
-A 2.6-second timeout, quota error, invalid output or missing configuration falls back to a local multinomial Naive Bayes classifier. It uses English examples and can misclassify unfamiliar phrasing. Unsupported input can return HTTP 400. The response identifies the path taken as `workers-ai` or `local-bayes`.
+Concurrent requests using the same preset question share a pending inference within one API process. The entry is removed as soon as the call finishes or fails. Custom questions always run independently. Each request still performs its own authorized tool call, so customers never share an order snapshot or an answer.
+
+A five-second timeout, quota error, invalid output or missing configuration falls back to a local multinomial Naive Bayes classifier. It uses English examples and can misclassify unfamiliar phrasing. Unsupported input can return HTTP 400. The response identifies the path taken as `workers-ai` or `local-bayes`.
 
 Operations and support use the same ordered rules. Finished orders have no current delay signal.
 

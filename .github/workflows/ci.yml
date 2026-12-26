@@ -39,6 +39,7 @@ jobs:
           trap 'kill "$server"' EXIT
           curl --retry 15 --retry-connrefused --retry-delay 1 --fail http://localhost:3100/api/health
           npm run smoke
+          node scripts/support-check.mjs
           npm test
           node scripts/browser.mjs
 

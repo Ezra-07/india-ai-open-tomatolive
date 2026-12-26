@@ -150,3 +150,50 @@ test("an unconfigured service makes no external calls", async (t) => {
   });
   assert.equal(f.mock.callCount(), 0);
 });
+
+test("concurrent preset questions share only the pending model call", async (t) => {
+  const f = t.mock.method(globalThis, "fetch", async (_, options) => {
+    const { messages } = JSON.parse(options.body);
+    const name =
+      messages[1].content === "Why is it late?" ? "explain_delay" : "get_order";
+    return Response.json({ result: { tool_calls: [{ name }] } });
+  });
+  const status = "Where is my order?";
+  const delay = "Why is it late?";
+  const results = await Promise.all(
+    [status, delay, status, delay].map(chooseTool),
+  );
+  assert.deepEqual(
+    results.map((r) => r.tool),
+    ["get_order", "explain_delay", "get_order", "explain_delay"],
+  );
+  assert.ok(results.every((r) => r.model === "workers-ai"));
+  assert.equal(f.mock.callCount(), 2);
+  await chooseTool(status);
+  assert.equal(f.mock.callCount(), 3);
+  const custom = "How far is the rider from my door?";
+  await Promise.all([chooseTool(custom), chooseTool(custom)]);
+  assert.equal(f.mock.callCount(), 5);
+});
+
+test("a failed preset selection is released before the next question", async (t) => {
+  let available = false;
+  const f = t.mock.method(globalThis, "fetch", async () => {
+    if (!available) throw new DOMException("Timeout", "TimeoutError");
+    return Response.json({
+      result: { tool_calls: [{ name: "explain_delay" }] },
+    });
+  });
+  const question = "Why is it late?";
+  const first = await Promise.all([chooseTool(question), chooseTool(question)]);
+  assert.ok(
+    first.every((r) => r.model === "local-bayes" && r.tool === "explain_delay"),
+  );
+  assert.equal(f.mock.callCount(), 1);
+  available = true;
+  assert.deepEqual(await chooseTool(question), {
+    tool: "explain_delay",
+    model: "workers-ai",
+  });
+  assert.equal(f.mock.callCount(), 2);
+});

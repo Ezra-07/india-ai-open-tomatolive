@@ -157,11 +157,13 @@ Content-Type: application/json
   "eta_minutes": 6,
   "delay_reason": null,
   "tools": ["get_order"],
-  "model": "local-bayes"
+  "model": "workers-ai"
 }
 ```
 
 A delay request such as `{"order_id":"<order>","question":"Why is it late?"}` calls `explain_delay` and includes an `evidence` field containing the latest relevant dispatch event or null. Tool names are returned in `tools`. The model chooses the operation. The service supplies the facts.
+
+`model` reports `workers-ai` for Cloudflare tool selection and `local-bayes` for the offline fallback. The hosted service sends the question text to Cloudflare, so keep personal details out of questions. The server looks up the authorized order separately. [Run the hosted check](verification.md#hosted-support-checks) to compare responses with stored status, ETA and delay signals.
 
 ## Errors and limits
 

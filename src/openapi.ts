@@ -56,7 +56,7 @@ const responses: Record<string, any> = {
     answer:
       "The restaurant is preparing your order. Estimated arrival in 15 min.",
     tools: ["get_order"],
-    model: "local-bayes",
+    model: "workers-ai",
     order_status: "ACCEPTED",
     eta_minutes: 15,
     delay_reason: null,
@@ -107,7 +107,7 @@ export function contracts(doc: OpenAPIObject) {
         if (key === "ask") {
           s.properties.question.maxLength = 500;
           op.description =
-            "Customer or session admin. Calls get_order for location and status, or explain_delay for the delay signal and supporting event.";
+            "Customer or session admin. Calls get_order for location and status, or explain_delay for the delay signal and supporting event. The model field identifies the tool selector. The API reads the authorized order for every answer.";
         }
         if (key === "location") {
           s.properties.online = { type: "boolean", default: true };
@@ -161,6 +161,7 @@ export function contracts(doc: OpenAPIObject) {
           }
           if (key === "ask") {
             body.properties.tools.items.enum = ["get_order", "explain_delay"];
+            body.properties.model.enum = ["workers-ai", "local-bayes"];
             body.properties.evidence = {
               ...schema({
                 id: "11",

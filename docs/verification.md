@@ -19,7 +19,19 @@ The [simulator](../scripts/simulator.mjs) sent 300 synthetic orders over 120 sec
 
 The [SQL audit](../scripts/audit.sql) measured first-offer latency and checked the committed assignment events and offer intervals, including pending reservations. The simulator calculates acceptance times from the server's `ready_at` and `assigned_at` timestamps. These include the simulated riders' offer polling interval. The test used accelerated trips and synthetic GPS updates over a single two-minute arrival window.
 
-The [HTTP test](../scripts/smoke.mjs) verified the documented routes and headers, idempotent order creation, the payment gate, rejection of altered and replayed webhooks, dispatch, SSE movement and ETA, both support tools and delivery. The hosted service selected `get_order` and `explain_delay` using `local-bayes`. The [browser test](../scripts/browser.mjs) completed a separate order in a clean Chrome session across all four roles at desktop and phone widths.
+The [HTTP test](../scripts/smoke.mjs) verified the documented routes and headers, idempotent order creation, the payment gate, rejection of altered and replayed webhooks, dispatch, SSE movement and ETA, both support tools and delivery. The [browser test](../scripts/browser.mjs) completed a separate order in a clean Chrome session across all four roles at desktop and phone widths.
+
+### Hosted support checks
+
+The hosted smoke test passed with `EXPECT_REMOTE_AI=true`. Cloudflare Workers AI selected `get_order` for tracking and `explain_delay` for a delay question. Both answers matched the `PICKED_UP` status on the customer's live stream. With an unpaid order, the delay signal was `PAYMENT_PENDING`. Another customer's request returned HTTP 403.
+
+The [support check](../scripts/support-check.mjs) runs independently of the payment webhook. It creates two customers and two orders, cancels one, asks simultaneous questions and checks each answer against its own order. It also verifies that each customer is denied access to the other order. Run from the repository root after `npm ci`. The credentials for Cloudflare stay on the API server.
+
+```sh
+BASE_URL=https://tomato-live-ezra07.eastasia.cloudapp.azure.com EXPECT_REMOTE_AI=true node scripts/support-check.mjs
+```
+
+The strict check fails on a fallback. During setup, some requests used `local-bayes`. A diagnostic sample recorded five provider calls between 958 and 1,452 ms and a sixth at 4,492 ms. The API now waits up to five seconds for inference. Timeout, quota and invalid-output cases still use local selection. Every response uses a fresh database read.
 
 ### Hosted dispatch checks
 
@@ -55,7 +67,7 @@ docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U tomato -d tomato < scrip
 - [Raw 300-order result](run-300.json) and [raw 200-order result](run-200.json)
 - The restart test stopped the worker, committed READY via HTTP and observed no synchronous offer. Starting the worker recovered the order. The second rider saw an offer 30.463 seconds after the first offer was observed. The late first rider received 409. The delay tool reported OFFER_TIMEOUT. The second rider delivered the order.
 - Ten integration tests passed, covering concurrent idempotent creation, exact raw-body verification and replays, cross-account denials, online filtering, repeated accept calls, SSE movement, cancellation contention, slot release, stale pings, surge, route compatibility and rate limiting.
-- Five [provider tests](../tests/support.test.mjs) used synthetic responses for native and chat-completion function calls, invalid output and outage fallback, private Worker authentication and offline behavior. These checks require no external credentials.
+- Seven [provider tests](../tests/support.test.mjs) cover native and chat-completion function calls, invalid output and outage fallback, private Worker authentication, offline behavior, overlapping questions and recovery after failure. These checks require no external credentials.
 - A headless Chrome test followed one paid order across all four roles. It checked mobile and desktop layouts, the customer SSE status, a support answer, admin visibility, pickup and delivery. The test detected no JavaScript exceptions or horizontal overflow at the checked widths.
 - The fallback PostgreSQL earthdistance implementation also completed 300 and 200 orders locally with zero simulator-reported duplicate assignments and capacity violations.
 

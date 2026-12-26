@@ -51,7 +51,7 @@ Demo tokens expire after 24 hours. **New demo session** resets access in the cur
 | Rider location | Implemented | One indexed position per rider, five-second updates and a 60-second freshness limit. |
 | Dispatch | Implemented | Durable queue, nearest eligible rider, 30-second offers and database-enforced slot limits. |
 | Tracking | Implemented | Authenticated SSE snapshots with status, position, route-aware ETA and event history. |
-| Support and operations | Implemented | `get_order` and `explain_delay` read authorized order data. Operations uses the same delay classification. |
+| Support and operations | Implemented | Cloudflare Workers AI selects `get_order` or `explain_delay`. Both read the authorized order. Operations uses the same delay classification. |
 | Race tests and simulator | Implemented | Parallel accepts, cancellation, expiry, worker restart and 100 moving riders. |
 | Two-order batching | Implemented | Nearby pickups and destinations can share a rider. The route includes both sets of stops. |
 | Surge-aware assignment | Implemented | A shortage of free slots expands search to 10 km immediately and shortens retries. |
@@ -73,6 +73,12 @@ curl -fsS "$BASE_URL/api/eval/actors" \
 For local testing, set `BASE_URL=http://127.0.0.1:3101`. Use the returned role token as `Authorization: Bearer <token>` on protected routes. For Swagger UI, paste only the token into **Authorize**. The demo and evaluation endpoints are enabled by separate environment flags.
 
 ## Verification
+
+**[Live AI check](docs/verification.md#hosted-support-checks)** · After `npm ci`, run this against the Azure demo with no payment or Cloudflare credentials. It compares two customers' answers with their own order records and fails if either tool uses local inference.
+
+```sh
+BASE_URL=https://tomato-live-ezra07.eastasia.cloudapp.azure.com EXPECT_REMOTE_AI=true node scripts/support-check.mjs
+```
 
 Run from the repository root with the local Compose stack active. The integration suite manipulates timestamps in the local test database. The browser test uses a fresh Chrome context and accepts a `CHROME_PATH` override.
 
@@ -100,6 +106,6 @@ node scripts/recovery.mjs
 | --- | --- | --- |
 | Implementation | OpenAI Codex assisted with architecture, backend and frontend code, SQL, tests, CI, deployment configuration and documentation. | [Integration tests](tests/flow.test.mjs), a [four-role browser test](scripts/browser.mjs), a [load simulator](scripts/simulator.mjs) and [database checks](scripts/audit.sql) exercise the resulting implementation. |
 | Visual assets | OpenAI ImageGen generated the pizza, menu photographs and role illustrations. | [Artwork log](ARTWORK.md) records the prompts and asset names. The [UI captures](docs/verification.md#ui-captures) show the assets in use. |
-| Runtime support | When configured, Cloudflare Workers AI selects one of two read-only tools using IBM Granite. A local multinomial Naive Bayes classifier handles offline use and provider failures. | The API renders answers from database results. [Provider tests](tests/support.test.mjs) use simulated tool calls and errors. The recorded end-to-end tests used local inference. |
+| Runtime support | The Azure demo uses IBM Granite 4.0 H Micro on Cloudflare Workers AI to choose a read-only tool. A local Naive Bayes classifier handles offline use and provider failures. | The [live check](scripts/support-check.mjs) verifies the provider and compares responses against order records. [Provider tests](tests/support.test.mjs) simulate tool calls, outages and concurrent questions. |
 
-The Azure demo uses the local classifier for tool selection. [Provider setup](docs/deployment.md#optional-cloudflare-workers-ai) covers direct API access and live verification. [Support architecture](ARCHITECTURE.md#support-and-delay-classification) explains what the model can access and how the service handles missing evidence.
+The question text goes to Cloudflare. The API reads the status, location, delay evidence and ETA from PostgreSQL after checking access. [Provider setup](docs/deployment.md#optional-cloudflare-workers-ai) covers local configuration. [Support architecture](ARCHITECTURE.md#support-and-delay-classification) describes how the API handles missing evidence.

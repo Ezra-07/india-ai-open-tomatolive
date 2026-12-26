@@ -231,7 +231,8 @@ export class Tracking {
       CANCELLED: "Your order has been cancelled.",
     };
     const why: Record<string, string> = {
-      PAYMENT_PENDING: "Payment has not been confirmed.",
+      PAYMENT_PENDING:
+        "The restaurant can accept it once payment is confirmed.",
       RIDER_OFFLINE: "We have lost the rider’s live location.",
       OFFER_TIMEOUT: "A delivery offer expired before acceptance.",
       NO_RIDERS_AVAILABLE: "Our latest search found no eligible rider nearby.",

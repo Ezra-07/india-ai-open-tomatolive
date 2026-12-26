@@ -73,7 +73,9 @@ Only the proxy publishes host ports. The API and database communicate over the C
 
 ### Optional Cloudflare Workers AI
 
-The direct integration uses [IBM Granite 4.0 H Micro](https://developers.cloudflare.com/workers-ai/models/granite-4.0-h-micro/) for function calling. Set `CLOUDFLARE_ACCOUNT_ID` and `WORKERS_AI_TOKEN` privately on the API service using the [Workers AI REST API credentials](https://developers.cloudflare.com/workers-ai/get-started/rest-api/). Restrict the token to the intended account and Workers AI. Use a free account with the [published free allowance](https://developers.cloudflare.com/workers-ai/platform/pricing/) for a zero-cost demo. Restart the service after changing runtime configuration.
+The hosted service calls [IBM Granite 4.0 H Micro](https://developers.cloudflare.com/workers-ai/models/granite-4.0-h-micro/) through the Workers AI REST API. For a separate deployment, create a [Workers AI token](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) restricted to the target account with Workers AI Read and Edit permissions. Set `CLOUDFLARE_ACCOUNT_ID` and `WORKERS_AI_TOKEN` in the server's private environment. Recreate the web service so it picks up the values. On Azure, run `docker compose -f compose.yaml -f compose.azure.yaml up -d --no-deps --wait web`.
+
+[Workers Free](https://developers.cloudflare.com/workers-ai/platform/pricing/) includes 10,000 Neurons per day across the account, resetting at 00:00 UTC. To stay within the free allocation, keep the account on Workers Free without paid AI credits. When the quota is exhausted, support uses the local classifier. Each API response reports the selector that actually ran.
 
 Run `EXPECT_REMOTE_AI=true npm run smoke` with the test client pointed at the configured service. This requires both support questions to report `workers-ai` and fails if either uses the fallback. The standard smoke test accepts either path.
 

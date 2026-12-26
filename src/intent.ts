@@ -55,7 +55,7 @@ async function remoteTool(question: string): Promise<Tool | null> {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(direct ? modelInput(question) : { question }),
-    signal: AbortSignal.timeout(2600),
+    signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) return null;
   const data = await response.json();
@@ -64,11 +64,24 @@ async function remoteTool(question: string): Promise<Tool | null> {
   return selectedTool(data?.result ?? data);
 }
 
+// Only the two public button labels can share an in-flight inference.
+// Tool execution and the order snapshot remain specific to each caller.
+const pending = new Map<string, Promise<Tool | null>>();
+function routeQuestion(question: string) {
+  if (question !== "Where is my order?" && question !== "Why is it late?")
+    return remoteTool(question);
+  const current = pending.get(question);
+  if (current) return current;
+  const result = remoteTool(question).finally(() => pending.delete(question));
+  pending.set(question, result);
+  return result;
+}
+
 export async function chooseTool(
   question: string,
 ): Promise<{ tool: Tool | null; model: string }> {
   try {
-    const tool = await remoteTool(question);
+    const tool = await routeQuestion(question);
     if (tool) return { tool, model: "workers-ai" };
   } catch {
     // A timeout, quota error or malformed response must not block order support.
