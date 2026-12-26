@@ -22,6 +22,8 @@ async function main() {
     rawBody: true,
     logger: ["warn", "error"],
   });
+  // The VM publishes only Caddy, which rewrites the forwarding headers.
+  if (process.env.TRUST_SINGLE_PROXY === "true") app.set("trust proxy", 1);
   app.disable("x-powered-by");
   app.enableShutdownHooks();
   app.useGlobalFilters(new Errors());

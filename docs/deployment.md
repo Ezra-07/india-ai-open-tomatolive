@@ -48,11 +48,28 @@ Use a private PostgreSQL connection in the same region. A persistent session is 
 
 Expose one HTTPS origin. Allow streaming responses without buffering, with an idle timeout above the 15-second heartbeat. Set the readiness probe to `GET /api/health`. This checks database access. The [HTTP smoke test](../scripts/smoke.mjs) checks the queue and streaming path as well.
 
-### Northflank template
+### Azure Linux VM
 
-[The template](../northflank.json) targets an existing project. Set `PROJECT_ID`, check the resource plans and run it manually. It defines a private PostgreSQL 17 add-on, one Dockerfile-based web service, and a restricted secret group. The group links `POSTGRES_URI` as `DATABASE_URL` and generates signing values for a fresh environment.
+The [Azure Compose overlay](../compose.azure.yaml) runs the existing application, worker and PostgreSQL on one Linux VM. [Caddy](../Caddyfile) terminates HTTPS, proxies the app and streaming API, and stores certificate state in a named volume. The database also uses persistent Docker storage. The VM is a single point of failure.
 
-Configure the evaluation webhook key privately in the service's runtime secret group before evaluation. Retain the signing keys across redeployments. Both provisioning flags must be enabled for the public demo and automated checks. Disable them outside the exercise. Public demo sessions and the mock payment provider are intended for synthetic data.
+1. Choose a Linux x86-64 VM with a persistent OS disk, Docker Engine and Compose v2.24.4 or later. Check the available regional quota and the estimated cost of compute, public IPv4, storage and bandwidth against the subscription's remaining credit.
+2. Assign a [DNS name label to the VM's public IP](https://learn.microsoft.com/en-us/azure/virtual-machines/create-fqdn). Copy the full hostname from Azure. Route inbound TCP 80 and 443 to the VM for [automatic HTTPS](https://caddyserver.com/docs/automatic-https). Restrict administrative access to trusted sources.
+3. Clone the repository and run `node scripts/setup.mjs` with Node.js 22.14 or later. Alternatively, generate the private environment file with the Docker command below. It writes as the current Linux user and preserves an existing file.
+
+```sh
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:24-bookworm-slim node scripts/setup.mjs
+```
+
+4. In the VM's private `.env`, set `PUBLIC_HOST` to the Azure hostname without a scheme, port or path. Set `BASE_URL` to the same host with `https://`. Set `WEBHOOK_SECRET` to the required evaluation value privately. Keep the database and JWT keys stable across deployments. Enable both provisioning flags only for the demo and synthetic test traffic.
+5. From the repository root, start the stack and verify the services.
+
+```sh
+docker compose -f compose.yaml -f compose.azure.yaml config --quiet
+docker compose -f compose.yaml -f compose.azure.yaml up --build --wait
+docker compose -f compose.yaml -f compose.azure.yaml ps
+```
+
+Only the proxy publishes host ports. The API and database communicate over the Compose network. The overlay sets `TRUST_SINGLE_PROXY=true` so public rate limits use the client IP supplied by Caddy. Leave this unset when the API accepts traffic directly. The worker has no inbound port. Caddy forwards SSE responses as they arrive. Its certificate may take a short time to become available after startup. Run the [external release checks](#release-checks) from a separate machine. Use the same Compose file pair for updates. Avoid removing the persistent volumes.
 
 ### Optional Cloudflare Workers AI
 

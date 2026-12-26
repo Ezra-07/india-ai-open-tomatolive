@@ -2,7 +2,7 @@
 
 Tomato Live dispatches ready orders to nearby riders and streams the delivery status, position and ETA to the customer. A four-role web app runs the full delivery flow against the same API used by the simulator.
 
-[Architecture](ARCHITECTURE.md) · [API reference](docs/api.md) · [Test results](docs/verification.md) · [CI runs](https://github.com/Ezra-07/india-ai-open-tomatolive/actions/workflows/ci.yml)
+[Architecture](ARCHITECTURE.md) · [API reference](docs/api.md) · [Test results](docs/verification.md) · [CI runs](https://github.com/Ezra-07/india-ai-open-tomatolive/actions/workflows/ci.yml) · [AI usage log](#ai-usage-log)
 
 **Local load test** · 300 orders placed over two minutes, 100 moving riders, 300 deliveries. The 95th percentile from `READY` to the first offer was **275 ms**. The [database audit](docs/verification.md) found zero duplicate assignments, overlapping offers or capacity violations. The last delivery finished at 130 seconds.
 
@@ -89,3 +89,13 @@ npm run simulate -- 300 120
 npm run test:capacity
 node scripts/recovery.mjs
 ```
+
+## AI usage log
+
+| Use | Tool and contribution | Verification |
+| --- | --- | --- |
+| Implementation | OpenAI Codex assisted with architecture, backend and frontend code, SQL, tests, CI, deployment configuration and documentation. | [Integration tests](tests/flow.test.mjs), a [four-role browser test](scripts/browser.mjs), a [load simulator](scripts/simulator.mjs) and [database checks](scripts/audit.sql) exercise the resulting implementation. |
+| Visual assets | OpenAI ImageGen generated the pizza, menu photographs and role illustrations. | [Artwork log](ARTWORK.md) records the prompts and asset names. The [UI captures](docs/verification.md#ui-captures) show the assets in use. |
+| Runtime support | When configured, Cloudflare Workers AI selects one of two read-only tools using IBM Granite. A local multinomial Naive Bayes classifier handles offline use and provider failures. | The API renders answers from database results. [Provider tests](tests/support.test.mjs) use simulated tool calls and errors. The recorded end-to-end tests used local inference. |
+
+The local demo needs no external model account. [Provider setup](docs/deployment.md#optional-cloudflare-workers-ai) covers direct API access and live verification. [Support architecture](ARCHITECTURE.md#support-and-delay-classification) explains what the model can access and how the service handles missing evidence.
