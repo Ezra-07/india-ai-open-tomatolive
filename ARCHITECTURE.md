@@ -147,7 +147,9 @@ Distances use great-circle segments. The multiplier approximates road distance. 
 
 `POST /api/support/ask` checks access before selecting a tool. The [router](src/intent.ts) selects only `get_order` or `explain_delay`. Both tools perform a second authorized read using the request's order ID. The second tool also returns the latest matching dispatch event, if present. The server assembles the answer from those facts. Model output cannot set the order ID, modify an order or supply a status.
 
-The local classifier uses English examples and can misclassify unfamiliar phrasing. The optional [Workers AI adapter](ai/worker.js) receives the question text only. A timeout, unavailable model or unrecognized tool falls back to the local classifier. Unsupported input can return HTTP 400.
+When configured, the API calls Cloudflare Workers AI directly or through a [private Worker](ai/worker.js). Both use the same [IBM Granite tool definitions](src/model.ts). The only request-specific content sent for inference is the question text. The service omits stored order details, tokens and location data. It accepts one recognized tool name and ignores generated arguments and free text.
+
+A 2.6-second timeout, quota error, invalid output or missing configuration falls back to a local multinomial Naive Bayes classifier. It uses English examples and can misclassify unfamiliar phrasing. Unsupported input can return HTTP 400. The response identifies the path taken as `workers-ai` or `local-bayes`.
 
 Operations and support use the same ordered rules. Finished orders have no current delay signal.
 

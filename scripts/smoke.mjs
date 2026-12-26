@@ -128,6 +128,12 @@ try {
     });
     assert.deepEqual(response.tools, [tool]);
     assert.equal(response.order_status, trip.status);
+    if (process.env.EXPECT_REMOTE_AI === "true")
+      assert.equal(
+        response.model,
+        "workers-ai",
+        tool + " used the local fallback",
+      );
     console.log(tool, response.model);
   }
   await status(r, order.id, "DELIVERED");

@@ -21,6 +21,7 @@ docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U tomato -d tomato < scrip
 - [Raw 300-order result](run-300.json) and [raw 200-order result](run-200.json)
 - The restart test stopped the worker, committed READY via HTTP and observed no synchronous offer. Starting the worker recovered the order. The second rider saw an offer 30.463 seconds after the first offer was observed. The late first rider received 409. The delay tool reported OFFER_TIMEOUT. The second rider delivered the order.
 - Ten integration tests passed, covering concurrent idempotent creation, exact raw-body verification and replays, cross-account denials, online filtering, repeated accept calls, SSE movement, cancellation contention, slot release, stale pings, surge, route compatibility and rate limiting.
+- Five [provider tests](../tests/support.test.mjs) used synthetic responses for native and chat-completion function calls, invalid output and outage fallback, private Worker authentication and offline behavior. These checks require no external credentials.
 - A headless Chrome test followed one paid order across all four roles. It checked mobile and desktop layouts, the customer SSE status, a support answer, admin visibility, pickup and delivery. The test detected no JavaScript exceptions or horizontal overflow at the checked widths.
 - The fallback PostgreSQL earthdistance implementation also completed 300 and 200 orders locally with zero simulator-reported duplicate assignments and capacity violations.
 

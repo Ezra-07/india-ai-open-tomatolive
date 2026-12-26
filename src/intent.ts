@@ -1,5 +1,6 @@
-// A small multinomial Naive Bayes router. The model can select a read, never provide facts.
-type Tool = "get_order" | "explain_delay";
+import { model, modelInput, selectedTool, toolName, type Tool } from "./model";
+
+// Local classifier used when no provider is configured or the provider fails.
 const examples: Record<Tool, string[]> = {
   get_order: [
     "where is my order",
@@ -37,28 +38,41 @@ const classes = Object.entries(examples).map(([name, samples]) => {
   return { tool: name as Tool, tokens, freq };
 });
 const vocab = new Set(classes.flatMap((c) => c.tokens));
+async function remoteTool(question: string): Promise<Tool | null> {
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const token = process.env.WORKERS_AI_TOKEN;
+  const direct = !!(account && /^[a-f0-9]{32}$/i.test(account) && token);
+  const url = direct
+    ? `https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`
+    : process.env.AI_ROUTER_URL;
+  const key = direct ? token : process.env.AI_ROUTER_TOKEN;
+  if (!url || !key) return null;
+  const response = await fetch(url, {
+    method: "POST",
+    redirect: "error",
+    headers: {
+      Authorization: "Bearer " + key,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(direct ? modelInput(question) : { question }),
+    signal: AbortSignal.timeout(2600),
+  });
+  if (!response.ok) return null;
+  const data = await response.json();
+  if (!direct) return toolName(data?.tool);
+  if (data?.success === false) return null;
+  return selectedTool(data?.result ?? data);
+}
+
 export async function chooseTool(
   question: string,
 ): Promise<{ tool: Tool | null; model: string }> {
-  const url = process.env.AI_ROUTER_URL,
-    key = process.env.AI_ROUTER_TOKEN;
-  if (url && key)
-    try {
-      const r = await fetch(url, {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + key,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ question }),
-        signal: AbortSignal.timeout(2600),
-      });
-      const data: any = await r.json();
-      if (r.ok && ["get_order", "explain_delay"].includes(data.tool))
-        return { tool: data.tool, model: "workers-ai" };
-    } catch {
-      /* Fallback keeps support available during quota exhaustion. */
-    }
+  try {
+    const tool = await remoteTool(question);
+    if (tool) return { tool, model: "workers-ai" };
+  } catch {
+    // A timeout, quota error or malformed response must not block order support.
+  }
   const tokens = words(question).filter((t) => vocab.has(t));
   const [best] = classes
     .map((c) => ({

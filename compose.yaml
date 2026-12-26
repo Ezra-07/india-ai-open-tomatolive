@@ -16,8 +16,6 @@ x-app: &app
     RUN_WORKER: "false"
     WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
     SURGE: ${SURGE:-true}
-    AI_ROUTER_URL: ${AI_ROUTER_URL:-}
-    AI_ROUTER_TOKEN: ${AI_ROUTER_TOKEN:-}
 services:
   db:
     image: postgis/postgis:17-3.5
@@ -36,6 +34,12 @@ services:
       retries: 25
   web:
     <<: *app
+    environment:
+      <<: *runtime
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+      WORKERS_AI_TOKEN: ${WORKERS_AI_TOKEN:-}
+      AI_ROUTER_URL: ${AI_ROUTER_URL:-}
+      AI_ROUTER_TOKEN: ${AI_ROUTER_TOKEN:-}
     ports:
       - "127.0.0.1:3101:3100"
     healthcheck:

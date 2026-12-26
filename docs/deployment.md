@@ -20,7 +20,8 @@ For an existing local installation, set `POSTGRES_PASSWORD` in the private `.env
 | `RUN_WORKER` | `true` runs an asynchronous consumer with the API. Compose overrides this to `false` and starts a dedicated worker. |
 | `WORKER_CONCURRENCY` | Number of consumer loops per worker process, default 4. |
 | `SURGE` | Set to `false` to disable faster searches when demand exceeds available slots. |
-| `AI_ROUTER_URL`, `AI_ROUTER_TOKEN` | Optional private endpoint and bearer token for external tool selection. Leave both empty for local inference. |
+| `CLOUDFLARE_ACCOUNT_ID`, `WORKERS_AI_TOKEN` | Optional direct Workers AI account ID and inference token. Keep these on the API server. |
+| `AI_ROUTER_URL`, `AI_ROUTER_TOKEN` | Alternative private Worker endpoint and bearer token. Leave both provider pairs empty for local inference. |
 
 ## Source development
 
@@ -53,9 +54,13 @@ Expose one HTTPS origin. Allow streaming responses without buffering, with an id
 
 Configure the evaluation webhook key privately in the service's runtime secret group before evaluation. Retain the signing keys across redeployments. Both provisioning flags must be enabled for the public demo and automated checks. Disable them outside the exercise. Public demo sessions and the mock payment provider are intended for synthetic data.
 
-### Optional tool router
+### Optional Cloudflare Workers AI
 
-The [Workers AI adapter](../ai/worker.js) uses an `AI` binding, configured in [wrangler.toml](../ai/wrangler.toml). Provision a private `AI_ROUTER_TOKEN` on the worker, and configure the same token and the HTTPS worker URL on the NestJS service. The selected tool must be `get_order` or `explain_delay`. Local support remains available if the external call fails.
+The direct integration uses [IBM Granite 4.0 H Micro](https://developers.cloudflare.com/workers-ai/models/granite-4.0-h-micro/) for function calling. Set `CLOUDFLARE_ACCOUNT_ID` and `WORKERS_AI_TOKEN` privately on the API service using the [Workers AI REST API credentials](https://developers.cloudflare.com/workers-ai/get-started/rest-api/). Restrict the token to the intended account and Workers AI. Use a free account with the [published free allowance](https://developers.cloudflare.com/workers-ai/platform/pricing/) for a zero-cost demo. Restart the service after changing runtime configuration.
+
+Run `EXPECT_REMOTE_AI=true npm run smoke` with the test client pointed at the configured service. This requires both support questions to report `workers-ai` and fails if either uses the fallback. The standard smoke test accepts either path.
+
+The direct configuration takes precedence over a separate Worker. The [Workers AI adapter](../ai/worker.js) uses an `AI` binding, configured in [wrangler.toml](../ai/wrangler.toml). Provision a private `AI_ROUTER_TOKEN` on the worker, and configure the same token and the HTTPS worker URL on the NestJS service. The selected tool must be `get_order` or `explain_delay`. Local support remains available if the external call fails.
 
 ## Release checks
 
