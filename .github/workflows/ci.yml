@@ -1,0 +1,42 @@
+name: Tomato integration
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_PASSWORD: tomato
+          POSTGRES_USER: tomato
+          POSTGRES_DB: tomato
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tomato -d tomato"
+          --health-interval 4s --health-timeout 4s --health-retries 20
+    env:
+      DATABASE_URL: postgres://tomato:tomato@localhost:5432/tomato
+      ENABLE_EVAL: 'true'
+      ENABLE_DEMO: 'true'
+      WEBHOOK_SECRET: whsec_aiopen_r2_test
+      WORKER_CONCURRENCY: '4'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm run build
+      - name: Test against PostGIS
+        run: |
+          export JWT_SECRET=$(openssl rand -hex 48)
+          node dist/main.js &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 --fail http://localhost:3100/api/health
+          npm test
+          node scripts/browser.mjs

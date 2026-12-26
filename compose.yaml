@@ -1,0 +1,49 @@
+name: tomato-live
+x-app: &app
+  image: tomato-live:local
+  build: .
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: unless-stopped
+  init: true
+  environment: &runtime
+    DATABASE_URL: postgres://tomato:tomato@db:5432/tomato
+    JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+    ENABLE_EVAL: ${ENABLE_EVAL:-true}
+    ENABLE_DEMO: ${ENABLE_DEMO:-true}
+    WEBHOOK_SECRET: ${WEBHOOK_SECRET:-whsec_aiopen_r2_test}
+    RUN_WORKER: "false"
+    WORKER_CONCURRENCY: "4"
+    AI_ROUTER_URL: ${AI_ROUTER_URL:-}
+    AI_ROUTER_TOKEN: ${AI_ROUTER_TOKEN:-}
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_USER: tomato
+      POSTGRES_PASSWORD: tomato
+      POSTGRES_DB: tomato
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - orders:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U tomato -d tomato -h 127.0.0.1"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+  web:
+    <<: *app
+    ports:
+      - "127.0.0.1:3101:3100"
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3100/api/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  worker:
+    <<: *app
+    command: ["node","dist/worker.js"]
+volumes:
+  orders:

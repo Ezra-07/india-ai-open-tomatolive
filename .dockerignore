@@ -1,0 +1,11 @@
+**
+!src/
+!src/**
+!sql/
+!sql/**
+!web/
+!web/**
+web/dist/
+!package.json
+!package-lock.json
+!tsconfig.json

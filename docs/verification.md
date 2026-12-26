@@ -1,0 +1,29 @@
+# Local verification
+
+Tested on 26 December 2026. The Docker Compose stack used one NestJS API, one separate worker process with four consumer loops, and PostgreSQL 17 with PostGIS. HTTP requests used loopback. These timings apply to this test machine and these synthetic routes. Public ingress, free-tier limits, real GPS and the optional Cloudflare model were outside the test.
+
+## Results
+
+| Scenario | Created | Riders | Delivered | First offer p95 | Acceptance p95 | Peak occupied slots per rider |
+|---|---:|---:|---:|---:|---:|---:|
+| Evaluation arrival profile, 120 seconds | 300 | 100 | 300 | 275.2 ms | 1,049 ms | 2 |
+| Faster arrival profile, 15 seconds | 200 | 100 | 200 | 112.4 ms | 983 ms | 2 |
+| Hold all slots, then release one | 300 | 100 | Intentionally held | 707.3 ms | — | 2 |
+
+The first two runs used synthetic five-second movement updates, roughly one-second offer polling and accelerated deliveries. Arrival duration is distinct from completion time. They finished in 130 and 26 seconds respectively. Latencies start at READY. First-offer latency covers only orders that received an offer. The saturation profile held 200 assignments, verified that the remaining 100 waited, cancelled one assignment, verified that a waiting order received the new offer, then cancelled its remaining test data.
+
+For each of these markets the SQL history audit found **zero** orders with multiple assignment events, **zero** orders with overlapping offer lifetimes and **zero** reservation counts above capacity. It reconstructs occupation from offer creation and closure timestamps, including pending reservations. At the end both open offers and jobs were zero.
+
+```sh
+docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U tomato -d tomato < scripts/audit.sql
+```
+
+- [Raw 300-order result](run-300.json) and [raw 200-order result](run-200.json)
+- The restart test stopped the worker, committed READY via HTTP and observed no synchronous offer. Starting the worker recovered the order. The second rider saw an offer 30.463 seconds after the first offer was observed. The late first rider received 409. The delay tool reported OFFER_TIMEOUT. The second rider delivered the order.
+- Ten integration tests passed, covering concurrent idempotent creation, exact raw-body verification and replays, cross-account denials, online filtering, repeated accept calls, SSE movement, cancellation contention, slot release, stale pings, surge, route compatibility and rate limiting.
+- A headless Chrome test followed one paid order across all four roles. It checked mobile and desktop layouts, the customer SSE status, a support answer, admin visibility, pickup and delivery. The test detected no JavaScript exceptions or horizontal overflow at the checked widths.
+- The fallback PostgreSQL earthdistance implementation also completed 300 and 200 orders locally with zero simulator-reported duplicate assignments and capacity violations.
+
+## UI captures
+
+[Desktop landing](landing.png) · [Phone landing](mobile.png) · [Menu and cart](cart.png) · [Kitchen](kitchen.png) · [Offer](offer.png) · [Live order](tracking.png) · [Operations](ops.png)
