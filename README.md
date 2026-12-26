@@ -141,6 +141,8 @@ The first simulator argument is order count and the second is the order arrival 
 
 ## Deploy
 
+Pushes to main run integration and browser tests before building a runtime image. The workflow uses a repository-scoped GitHub Actions token for GitHub Container Registry. Pull requests never publish images. To deploy the exact tested version, select an external image in Northflank and use `ghcr.io/ezra-07/india-ai-open-tomatolive:<full-commit-sha>`. Runtime credentials come from the hosting service. The image contains the compiled app, production dependencies and SQL, with no local configuration. For a single service set RUN_WORKER=true. This still consumes jobs asynchronously, outside the request handler.
+
 Use the root Dockerfile for a web service and a worker. Keep both in the same region as the PostgreSQL database. On Northflank select the free Sandbox and verify the combined resource allowance before provisioning. Configure the app service for HTTP port 3100 with HTTPS ingress, no response buffering for SSE and health path `/api/health`. The worker has no public port and uses `node dist/worker.js`. Both services need a direct session-capable database URL. Avoid transaction pooling for the LISTEN connection.
 
 | Variable | Setting |
