@@ -1,8 +1,42 @@
-# Local verification
+# Verification
+
+## Azure deployment
+
+The [public app](https://tomato-live-ezra07.eastasia.cloudapp.azure.com/) served the React frontend, [Swagger UI](https://tomato-live-ezra07.eastasia.cloudapp.azure.com/docs), OpenAPI JSON and health check over HTTPS. The API, dispatch worker, PostGIS and Caddy ran on a single Azure VM with two vCPUs and 4 GiB of RAM.
+
+The [simulator](../scripts/simulator.mjs) sent 300 synthetic orders over 120 seconds to the public endpoint. Its 100 riders sent 2,400 location updates. All 300 orders reached `DELIVERED`, each with a distinct order ID and a single rider assignment. The run took 132 seconds including the final deliveries. [Raw simulator output](run-azure-300.json)
+
+| Metric | Result |
+| --- | ---: |
+| 95th percentile time from ready to first offer | 260.5 ms |
+| Median time from ready to accepted | 882 ms |
+| 95th percentile time from ready to accepted | 1,295 ms |
+| Peak simultaneous orders per rider | 2 |
+| Duplicate assignments | 0 |
+| Overlapping offers for the same order | 0 |
+| Capacity violations | 0 |
+| Simulator errors | 0 |
+
+The [SQL audit](../scripts/audit.sql) measured first-offer latency and checked the committed assignment events and offer intervals, including pending reservations. The simulator calculates acceptance times from the server's `ready_at` and `assigned_at` timestamps. These include the simulated riders' offer polling interval. The test used accelerated trips and synthetic GPS updates over a single two-minute arrival window.
+
+The [HTTP test](../scripts/smoke.mjs) verified the documented routes and headers, idempotent order creation, the payment gate, rejection of altered and replayed webhooks, dispatch, SSE movement and ETA, both support tools and delivery. The hosted service selected `get_order` and `explain_delay` using `local-bayes`. The [browser test](../scripts/browser.mjs) completed a separate order in a clean Chrome session across all four roles at desktop and phone widths.
+
+### Hosted dispatch checks
+
+The [dispatch check](../scripts/dispatch-check.mjs) used four fresh markets over HTTPS. It needs the mock webhook key for the target environment, evaluation provisioning and surge enabled. It uses no direct database access.
+
+| Scenario | Observed result |
+| --- | --- |
+| Batching | One rider accepted two orders from different customers before pickup and delivered both. |
+| Surge | Three waiting orders and one slot triggered an offer to a rider about 8.8 km away, outside the initial 3 km radius. The order reported `surge: true`. |
+| Rate limiting | The same rider's 101st location request in one minute returned `429 RATE_LIMIT`. A second rider could still update. |
+| Timeout | The nearest rider let an offer expire. After 30 seconds that rider received `409 OFFER_EXPIRED` and the next rider accepted and delivered the order. |
+
+## Local verification
 
 Tested on 26 December 2026. The Docker Compose stack used one NestJS API, one separate worker process with four consumer loops, and PostgreSQL 17 with PostGIS. HTTP requests used loopback. These timings apply to this test machine and these synthetic routes. Public ingress, free-tier limits, real GPS and the optional Cloudflare model were outside the test.
 
-## Results
+### Results
 
 | Scenario | Created | Riders | Delivered | First offer p95 | Acceptance p95 | Peak occupied slots per rider |
 |---|---:|---:|---:|---:|---:|---:|
@@ -32,6 +66,7 @@ Run these commands from the repository root after the [local setup](../README.md
 ```sh
 npm ci
 npm run smoke
+node scripts/dispatch-check.mjs
 npm test
 npm run test:browser
 npm run simulate -- 200 15

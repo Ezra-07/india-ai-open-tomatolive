@@ -1,10 +1,12 @@
 # Tomato Live
 
+**[Try the live app](https://tomato-live-ezra07.eastasia.cloudapp.azure.com/)** · [Swagger UI](https://tomato-live-ezra07.eastasia.cloudapp.azure.com/docs) · [OpenAPI JSON](https://tomato-live-ezra07.eastasia.cloudapp.azure.com/docs-json) · [Service health](https://tomato-live-ezra07.eastasia.cloudapp.azure.com/api/health)
+
 Tomato Live dispatches ready orders to nearby riders and streams the delivery status, position and ETA to the customer. A four-role web app runs the full delivery flow against the same API used by the simulator.
 
 [Architecture](ARCHITECTURE.md) · [API reference](docs/api.md) · [Test results](docs/verification.md) · [CI runs](https://github.com/Ezra-07/india-ai-open-tomatolive/actions/workflows/ci.yml) · [AI usage log](#ai-usage-log)
 
-**Local load test** · 300 orders placed over two minutes, 100 moving riders, 300 deliveries. The 95th percentile from `READY` to the first offer was **275 ms**. The [database audit](docs/verification.md) found zero duplicate assignments, overlapping offers or capacity violations. The last delivery finished at 130 seconds.
+**[Azure load test](docs/verification.md#azure-deployment)** · 100 moving riders delivered all 300 orders placed over two minutes. From `READY`, the 95th percentile was **261 ms to first offer** and **1.30 s to acceptance**. The database audit found zero double assignments, overlapping offers or capacity violations. The last delivery finished at 132 seconds.
 
 ![Tomato Live role selector with customer, restaurant, rider and operations views](docs/landing.png)
 
@@ -29,10 +31,10 @@ Compose starts PostgreSQL 17 with PostGIS, the NestJS API serving the React buil
 
 | Role | Demo account | First action |
 | --- | --- | --- |
-| [Customer](http://127.0.0.1:3101/#customer) | Aanya | Choose Forno Pizza, add a Margherita and complete the mock checkout. |
-| [Restaurant](http://127.0.0.1:3101/#restaurant) | Forno Pizza, Bun Society or The Green Table | Select Forno Pizza and choose **Accept order**. |
-| [Rider](http://127.0.0.1:3101/#rider) | Arjun, two slots | Keep **Simulated ride** selected, choose **Go online** and leave the tab open. |
-| [Admin](http://127.0.0.1:3101/#admin) | Operations | Inspect the session's orders, riders, queue and delay signals. |
+| [Customer](https://tomato-live-ezra07.eastasia.cloudapp.azure.com/#customer) | Aanya | Choose Forno Pizza, add a Margherita and complete the mock checkout. |
+| [Restaurant](https://tomato-live-ezra07.eastasia.cloudapp.azure.com/#restaurant) | Forno Pizza, Bun Society or The Green Table | Select Forno Pizza and choose **Accept order**. |
+| [Rider](https://tomato-live-ezra07.eastasia.cloudapp.azure.com/#rider) | Arjun, two slots | Keep **Simulated ride** selected, choose **Go online** and leave the tab open. |
+| [Admin](https://tomato-live-ezra07.eastasia.cloudapp.azure.com/#admin) | Operations | Inspect the session's orders, riders, queue and delay signals. |
 
 In Restaurant, choose **Mark ready**. In Rider, choose **Accept offer** within 30 seconds, then **Confirm pickup**. Follow the moving rider and ETA in Customer. **Confirm delivery** releases the slot. For a two-order route, accept a second nearby order before completing the first.
 
@@ -62,12 +64,13 @@ Demo tokens expire after 24 hours. **New demo session** resets access in the cur
 For API testing, create all participants in one call. Each call creates an isolated market. Riders become eligible after sending a location.
 
 ```sh
-curl -fsS http://127.0.0.1:3101/api/eval/actors \
+BASE_URL=https://tomato-live-ezra07.eastasia.cloudapp.azure.com
+curl -fsS "$BASE_URL/api/eval/actors" \
   -H 'Content-Type: application/json' \
   -d '{"riders":2,"restaurants":1,"customers":1,"near":{"lat":12.9716,"lng":77.5946},"rider_capacity":2}'
 ```
 
-Use the returned role token as `Authorization: Bearer <token>` on protected routes. For Swagger UI, paste only the token into **Authorize**. The demo and evaluation endpoints are enabled by separate environment flags.
+For local testing, set `BASE_URL=http://127.0.0.1:3101`. Use the returned role token as `Authorization: Bearer <token>` on protected routes. For Swagger UI, paste only the token into **Authorize**. The demo and evaluation endpoints are enabled by separate environment flags.
 
 ## Verification
 
@@ -77,11 +80,12 @@ Run from the repository root with the local Compose stack active. The integratio
 npm ci
 npm run build
 npm run smoke
+node scripts/dispatch-check.mjs
 npm test
 npm run test:browser
 ```
 
-The [verification report](docs/verification.md) includes measured results, raw simulator output and the SQL audit. The simulator's two arguments specify order count and the arrival window in seconds. The recovery test temporarily stops the local worker.
+The [dispatch check](scripts/dispatch-check.mjs) exercises all three bonus features and waits for a real 30-second offer to expire. The [verification report](docs/verification.md) includes measured results, raw simulator output and the SQL audit. The simulator's two arguments specify order count and the arrival window in seconds. The recovery test temporarily stops the local worker.
 
 ```sh
 npm run simulate -- 200 15
@@ -98,4 +102,4 @@ node scripts/recovery.mjs
 | Visual assets | OpenAI ImageGen generated the pizza, menu photographs and role illustrations. | [Artwork log](ARTWORK.md) records the prompts and asset names. The [UI captures](docs/verification.md#ui-captures) show the assets in use. |
 | Runtime support | When configured, Cloudflare Workers AI selects one of two read-only tools using IBM Granite. A local multinomial Naive Bayes classifier handles offline use and provider failures. | The API renders answers from database results. [Provider tests](tests/support.test.mjs) use simulated tool calls and errors. The recorded end-to-end tests used local inference. |
 
-The local demo needs no external model account. [Provider setup](docs/deployment.md#optional-cloudflare-workers-ai) covers direct API access and live verification. [Support architecture](ARCHITECTURE.md#support-and-delay-classification) explains what the model can access and how the service handles missing evidence.
+The Azure demo uses the local classifier for tool selection. [Provider setup](docs/deployment.md#optional-cloudflare-workers-ai) covers direct API access and live verification. [Support architecture](ARCHITECTURE.md#support-and-delay-classification) explains what the model can access and how the service handles missing evidence.

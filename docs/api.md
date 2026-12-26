@@ -1,6 +1,8 @@
 # Tomato Live API
 
-[Quick start](../README.md#quick-start) · [Local Swagger UI](http://127.0.0.1:3101/docs) · [Machine-readable OpenAPI](http://127.0.0.1:3101/docs-json) · [Executable HTTP example](../scripts/smoke.mjs)
+[Live Swagger UI](https://tomato-live-ezra07.eastasia.cloudapp.azure.com/docs) · [Machine-readable OpenAPI](https://tomato-live-ezra07.eastasia.cloudapp.azure.com/docs-json) · [Local setup](../README.md#quick-start) · [Executable HTTP example](../scripts/smoke.mjs)
+
+The hosted API uses `https://tomato-live-ezra07.eastasia.cloudapp.azure.com` as its origin. Local Compose exposes the same routes at `http://127.0.0.1:3101`, including [Swagger UI](http://127.0.0.1:3101/docs).
 
 Requests use JSON. Protected endpoints require `Authorization: Bearer <token>`. Resource IDs are UUIDs. Money is integer paise. Coordinates are decimal degrees. Response timestamps are UTC ISO strings.
 
