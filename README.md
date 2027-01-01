@@ -1,6 +1,6 @@
 # Tomato Live
 
-Tomato Live is a personal project that explores how to dispatch food deliveries when several orders compete for the same rider. Run the full system locally, place an order in the React app and watch a rider move on the map as the ETA changes.
+Tomato Live is a food delivery dispatch and tracking system. When a restaurant marks an order ready, Tomato Live offers it to the nearest available rider with room to carry it. Customers can follow the rider on a live map and see the estimated arrival time update as the delivery progresses.
 
 [Quick start](#quick-start) · [Architecture](ARCHITECTURE.md) · [API reference](docs/api.md) · [Benchmarks](docs/verification.md) · [CI runs](https://github.com/Ezra-07/india-ai-open-tomatolive/actions/workflows/ci.yml)
 
