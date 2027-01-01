@@ -147,11 +147,11 @@ Distances use great-circle segments. The multiplier approximates road distance. 
 
 `POST /api/support/ask` checks access before selecting a tool. The [router](src/intent.ts) selects only `get_order` or `explain_delay`. Both tools perform a second authorized read using the request's order ID. The second tool also returns the latest matching dispatch event, if present. The server assembles the answer from those facts. Model output cannot set the order ID, modify an order or supply a status.
 
-The Azure deployment calls Cloudflare Workers AI directly. The optional [private Worker](ai/worker.js) uses the same [IBM Granite tool definitions](src/model.ts). The only request-specific content sent for inference is the question text. The service omits stored order details, customer tokens and location data. It accepts one recognized tool name and ignores generated arguments and free text.
+By default a local multinomial Naive Bayes classifier selects the tool. An optional [Cloudflare integration](docs/deployment.md#optional-cloudflare-workers-ai) calls Workers AI directly or through a [private Worker](ai/worker.js). Both use the same [IBM Granite tool definitions](src/model.ts). With remote inference, the only request-specific content sent to Cloudflare is the question text. The service omits stored order details, customer tokens and location data. It accepts one recognized tool name and ignores generated arguments and free text.
 
 Concurrent requests using the same preset question share a pending inference within one API process. The entry is removed as soon as the call finishes or fails. Custom questions always run independently. Each request still performs its own authorized tool call, so customers never share an order snapshot or an answer.
 
-A five-second timeout, quota error, invalid output or missing configuration falls back to a local multinomial Naive Bayes classifier. It uses English examples and can misclassify unfamiliar phrasing. Unsupported input can return HTTP 400. The response identifies the path taken as `workers-ai` or `local-bayes`.
+If the provider times out after five seconds, reaches its quota or returns invalid output, the API falls back to the local classifier. The classifier uses English examples and can misclassify unfamiliar phrasing. Unsupported input can return HTTP 400. The response identifies the path taken as `workers-ai` or `local-bayes`.
 
 Operations and support use the same ordered rules. Finished orders have no current delay signal.
 
@@ -176,4 +176,4 @@ A signal can precede the delivery deadline. The separate `late` field compares t
 | Per-process [request limits](src/auth.ts) | Constant-time checks with expiring 60-second buckets. | Replicas multiply the effective quota. A shared limiter and verified ingress client addresses are needed for a fleet-wide quota. |
 | Isolated demo markets | Visitors can exercise all four roles without sharing orders. | Tokens live in browser storage. Synthetic records persist until database cleanup. Public provisioning and mock checkout belong in a test environment. |
 
-The [local verification report](docs/verification.md) documents the measured workload. Production sizing for 50,000 orders per day would also require sustained peak traffic, retention, availability and recovery tests.
+The [verification report](docs/verification.md) documents the measured workload. Production sizing for 50,000 orders per day would also require sustained peak traffic, retention, availability and recovery tests.

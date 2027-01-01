@@ -1,8 +1,8 @@
 # Tomato Live API
 
-[Live Swagger UI](https://tomato-live-ezra07.eastasia.cloudapp.azure.com/docs) · [Machine-readable OpenAPI](https://tomato-live-ezra07.eastasia.cloudapp.azure.com/docs-json) · [Local setup](../README.md#quick-start) · [Executable HTTP example](../scripts/smoke.mjs)
+[Local setup](../README.md#quick-start) · [Swagger UI](http://127.0.0.1:3101/docs) · [OpenAPI JSON](http://127.0.0.1:3101/docs-json) · [Executable HTTP example](../scripts/smoke.mjs)
 
-The hosted API uses `https://tomato-live-ezra07.eastasia.cloudapp.azure.com` as its origin. Local Compose exposes the same routes at `http://127.0.0.1:3101`, including [Swagger UI](http://127.0.0.1:3101/docs).
+The examples use the local Compose origin `http://127.0.0.1:3101`. A standalone API started with `npm run dev` listens on port 3100 by default.
 
 Requests use JSON. Protected endpoints require `Authorization: Bearer <token>`. Resource IDs are UUIDs. Money is integer paise. Coordinates are decimal degrees. Response timestamps are UTC ISO strings.
 
@@ -64,7 +64,7 @@ Content-Type: application/json
 
 The same customer, key and JSON body return the original creation response, even if the order has since progressed. A different body with the same key returns 409. The key must contain 1–180 characters after trimming.
 
-Evaluation orders may use a total or priced lines such as `"items":[{"name":"Margherita","unit_price":34900,"quantity":1}]`. Demo orders require menu item IDs and use server prices. A conflicting total is rejected. Delivery defaults to the customer's seeded position.
+Orders in a test market may use a total or priced lines such as `"items":[{"name":"Margherita","unit_price":34900,"quantity":1}]`. Demo orders require menu item IDs and use server prices. A conflicting total is rejected. Delivery defaults to the customer's seeded position.
 
 ### Signed webhook
 
@@ -157,13 +157,13 @@ Content-Type: application/json
   "eta_minutes": 6,
   "delay_reason": null,
   "tools": ["get_order"],
-  "model": "workers-ai"
+  "model": "local-bayes"
 }
 ```
 
 A delay request such as `{"order_id":"<order>","question":"Why is it late?"}` calls `explain_delay` and includes an `evidence` field containing the latest relevant dispatch event or null. Tool names are returned in `tools`. The model chooses the operation. The service supplies the facts.
 
-`model` reports `workers-ai` for Cloudflare tool selection and `local-bayes` for the offline fallback. The hosted service sends the question text to Cloudflare, so keep personal details out of questions. The server looks up the authorized order separately. [Run the hosted check](verification.md#hosted-support-checks) to compare responses with stored status, ETA and delay signals.
+The default selector runs locally and reports `local-bayes`. With [Cloudflare enabled](deployment.md#optional-cloudflare-workers-ai), the API sends the question text to Cloudflare and reports `workers-ai` when it uses the result. Keep personal details out of those questions. The [support check](verification.md#support-checks) compares each answer with its authorized order.
 
 ## Errors and limits
 

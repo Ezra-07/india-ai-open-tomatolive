@@ -1,8 +1,8 @@
 # Verification
 
-## Azure deployment
+## Dispatch benchmark
 
-The [public app](https://tomato-live-ezra07.eastasia.cloudapp.azure.com/) served the React frontend, [Swagger UI](https://tomato-live-ezra07.eastasia.cloudapp.azure.com/docs), OpenAPI JSON and health check over HTTPS. The API, dispatch worker, PostGIS and Caddy ran on a single Azure VM with two vCPUs and 4 GiB of RAM.
+This historical benchmark used a single Azure VM with two vCPUs and 4 GiB of RAM. It ran the React build, NestJS API, dispatch worker, PostGIS and Caddy. The [local setup](../README.md#quick-start) runs the application without the HTTPS proxy.
 
 The [simulator](../scripts/simulator.mjs) sent 300 synthetic orders over 120 seconds to the public endpoint. Its 100 riders sent 2,400 location updates. All 300 orders reached `DELIVERED`, each with a distinct order ID and a single rider assignment. The run took 132 seconds including the final deliveries. [Raw simulator output](run-azure-300.json)
 
@@ -21,21 +21,9 @@ The [SQL audit](../scripts/audit.sql) measured first-offer latency and checked t
 
 The [HTTP test](../scripts/smoke.mjs) verified the documented routes and headers, idempotent order creation, the payment gate, rejection of altered and replayed webhooks, dispatch, SSE movement and ETA, both support tools and delivery. The [browser test](../scripts/browser.mjs) completed a separate order in a clean Chrome session across all four roles at desktop and phone widths.
 
-### Hosted support checks
+### Dispatch checks
 
-The hosted smoke test passed with `EXPECT_REMOTE_AI=true`. Cloudflare Workers AI selected `get_order` for tracking and `explain_delay` for a delay question. Both answers matched the `PICKED_UP` status on the customer's live stream. With an unpaid order, the delay signal was `PAYMENT_PENDING`. Another customer's request returned HTTP 403.
-
-The [support check](../scripts/support-check.mjs) runs independently of the payment webhook. It creates two customers and two orders, cancels one, asks simultaneous questions and checks each answer against its own order. It also verifies that each customer is denied access to the other order. Run from the repository root after `npm ci`. The credentials for Cloudflare stay on the API server.
-
-```sh
-BASE_URL=https://tomato-live-ezra07.eastasia.cloudapp.azure.com EXPECT_REMOTE_AI=true node scripts/support-check.mjs
-```
-
-The strict check fails on a fallback. During setup, some requests used `local-bayes`. A diagnostic sample recorded five provider calls between 958 and 1,452 ms and a sixth at 4,492 ms. The API now waits up to five seconds for inference. Timeout, quota and invalid-output cases still use local selection. Every response uses a fresh database read.
-
-### Hosted dispatch checks
-
-The [dispatch check](../scripts/dispatch-check.mjs) used four fresh markets over HTTPS. It needs the mock webhook key for the target environment, evaluation provisioning and surge enabled. It uses no direct database access.
+The [dispatch check](../scripts/dispatch-check.mjs) exercised four isolated markets over HTTPS. To reproduce it locally, run `node scripts/dispatch-check.mjs` after setup and `npm ci`. It uses the generated webhook key, `ENABLE_EVAL=true` and `SURGE=true`. It needs no direct database access.
 
 | Scenario | Observed result |
 | --- | --- |
@@ -46,13 +34,13 @@ The [dispatch check](../scripts/dispatch-check.mjs) used four fresh markets over
 
 ## Local verification
 
-Tested on 26 December 2026. The Docker Compose stack used one NestJS API, one separate worker process with four consumer loops, and PostgreSQL 17 with PostGIS. HTTP requests used loopback. These timings apply to this test machine and these synthetic routes. Public ingress, free-tier limits, real GPS and the optional Cloudflare model were outside the test.
+The Docker Compose stack used one NestJS API, one separate worker process with four consumer loops, and PostgreSQL 17 with PostGIS. HTTP requests used loopback. These timings apply to this test machine and these synthetic routes. The test excluded public network latency, real GPS and remote model inference.
 
 ### Results
 
 | Scenario | Created | Riders | Delivered | First offer p95 | Acceptance p95 | Peak occupied slots per rider |
 |---|---:|---:|---:|---:|---:|---:|
-| Evaluation arrival profile, 120 seconds | 300 | 100 | 300 | 275.2 ms | 1,049 ms | 2 |
+| Steady arrivals, 120 seconds | 300 | 100 | 300 | 275.2 ms | 1,049 ms | 2 |
 | Faster arrival profile, 15 seconds | 200 | 100 | 200 | 112.4 ms | 983 ms | 2 |
 | Hold all slots, then release one | 300 | 100 | Intentionally held | 707.3 ms | — | 2 |
 
@@ -71,13 +59,21 @@ docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U tomato -d tomato < scrip
 - A headless Chrome test followed one paid order across all four roles. It checked mobile and desktop layouts, the customer SSE status, a support answer, admin visibility, pickup and delivery. The test detected no JavaScript exceptions or horizontal overflow at the checked widths.
 - The fallback PostgreSQL earthdistance implementation also completed 300 and 200 orders locally with zero simulator-reported duplicate assignments and capacity violations.
 
+### Support checks
+
+The [support check](../scripts/support-check.mjs) creates two customers with separate orders, cancels one order and asks simultaneous questions. It compares each result with the current order status, ETA and delay signal. It verifies both `get_order` and `explain_delay` and checks that each customer gets HTTP 403 for the other customer's order. The default run needs no provider credentials.
+
+With [remote inference configured](deployment.md#optional-cloudflare-workers-ai), use `EXPECT_REMOTE_AI=true node scripts/support-check.mjs` to fail the check if either tool uses the local fallback.
+
 ## Reproduction
 
 Run these commands from the repository root after the [local setup](../README.md#quick-start). The [HTTP smoke check](../scripts/smoke.mjs) verifies the public pages, exact OpenAPI paths and headers, an isolated delivery, webhook rejection and replay handling, SSE position changes, both tool names and the final order. It also passed on a second Compose project initialized with fresh credentials and storage.
 
 ```sh
 npm ci
+npm run build
 npm run smoke
+node scripts/support-check.mjs
 node scripts/dispatch-check.mjs
 npm test
 npm run test:browser

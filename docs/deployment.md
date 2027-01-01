@@ -13,7 +13,7 @@ For an existing local installation, set `POSTGRES_PASSWORD` in the private `.env
 | `DATABASE_URL` | Connection string for host-side tests, standalone Node services or a managed deployment. Compose constructs an internal URL using the `db` service. |
 | `POSTGRES_PASSWORD` | Password used by local Compose services. The generated value is also embedded in the local host connection URL. |
 | `JWT_SECRET` | Shared signing key, at least 32 characters in production. Keep stable across restarts. |
-| `WEBHOOK_SECRET` | HMAC key shared by the mock provider and API. The setup script generates a local key. The evaluation service requires the organizer-specified value in its runtime secrets. |
+| `WEBHOOK_SECRET` | HMAC key shared by the mock provider and API. The setup script generates a local key. Use a separate key for each deployment. |
 | `PORT`, `BASE_URL` | Standalone Node port, default 3100, and HTTP client origin. Local Compose exposes the web app at `http://127.0.0.1:3101`. |
 | `ENABLE_DEMO` | `true` enables fresh four-role accounts, menu data and mock checkout. |
 | `ENABLE_EVAL` | `true` enables isolated markets via `POST /api/eval/actors`. |
@@ -48,11 +48,11 @@ Use a private PostgreSQL connection in the same region. A persistent session is 
 
 Expose one HTTPS origin. Allow streaming responses without buffering, with an idle timeout above the 15-second heartbeat. Set the readiness probe to `GET /api/health`. This checks database access. The [HTTP smoke test](../scripts/smoke.mjs) checks the queue and streaming path as well.
 
-### Azure Linux VM
+### Optional Azure Linux VM
 
 The [Azure Compose overlay](../compose.azure.yaml) runs the existing application, worker and PostgreSQL on one Linux VM. [Caddy](../Caddyfile) terminates HTTPS, proxies the app and streaming API, and stores certificate state in a named volume. The database also uses persistent Docker storage. The VM is a single point of failure.
 
-1. Choose a Linux x86-64 VM with a persistent OS disk, Docker Engine and Compose v2.24.4 or later. Check the available regional quota and the estimated cost of compute, public IPv4, storage and bandwidth against the subscription's remaining credit.
+1. Choose a Linux x86-64 VM with a persistent OS disk, Docker Engine and Compose v2.24.4 or later. Check regional quotas and estimate compute, public IPv4, storage and bandwidth costs before provisioning.
 2. Assign a [DNS name label to the VM's public IP](https://learn.microsoft.com/en-us/azure/virtual-machines/create-fqdn). Copy the full hostname from Azure. Route inbound TCP 80 and 443 to the VM for [automatic HTTPS](https://caddyserver.com/docs/automatic-https). Restrict administrative access to trusted sources.
 3. Clone the repository and run `node scripts/setup.mjs` with Node.js 22.14 or later. Alternatively, generate the private environment file with the Docker command below. It writes as the current Linux user and preserves an existing file.
 
@@ -60,7 +60,7 @@ The [Azure Compose overlay](../compose.azure.yaml) runs the existing application
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/app" -w /app node:24-bookworm-slim node scripts/setup.mjs
 ```
 
-4. In the VM's private `.env`, set `PUBLIC_HOST` to the Azure hostname without a scheme, port or path. Set `BASE_URL` to the same host with `https://`. Set `WEBHOOK_SECRET` to the required evaluation value privately. Keep the database and JWT keys stable across deployments. Enable both provisioning flags only for the demo and synthetic test traffic.
+4. In the VM's private `.env`, set `PUBLIC_HOST` to the Azure hostname without a scheme, port or path. Set `BASE_URL` to the same host with `https://`. Keep the database password, JWT signing key and mock webhook secret private and stable across restarts. The local defaults enable public provisioning. Set `ENABLE_EVAL=false` and `ENABLE_DEMO=false` outside isolated demo or test environments.
 5. From the repository root, start the stack and verify the services.
 
 ```sh
@@ -73,9 +73,9 @@ Only the proxy publishes host ports. The API and database communicate over the C
 
 ### Optional Cloudflare Workers AI
 
-The hosted service calls [IBM Granite 4.0 H Micro](https://developers.cloudflare.com/workers-ai/models/granite-4.0-h-micro/) through the Workers AI REST API. For a separate deployment, create a [Workers AI token](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) restricted to the target account with Workers AI Read and Edit permissions. Set `CLOUDFLARE_ACCOUNT_ID` and `WORKERS_AI_TOKEN` in the server's private environment. Recreate the web service so it picks up the values. On Azure, run `docker compose -f compose.yaml -f compose.azure.yaml up -d --no-deps --wait web`.
+Support runs locally without credentials. To use [IBM Granite 4.0 H Micro](https://developers.cloudflare.com/workers-ai/models/granite-4.0-h-micro/) through the Workers AI REST API, create a [Workers AI token](https://developers.cloudflare.com/workers-ai/get-started/rest-api/) restricted to the target account with Workers AI Read and Edit permissions. Set `CLOUDFLARE_ACCOUNT_ID` and `WORKERS_AI_TOKEN` in the server's private environment. Recreate the web service so it picks up the values. For local Compose, run `docker compose up -d --no-deps --wait web`. For the Azure layout, include `-f compose.yaml -f compose.azure.yaml` before `up`.
 
-[Workers Free](https://developers.cloudflare.com/workers-ai/platform/pricing/) includes 10,000 Neurons per day across the account, resetting at 00:00 UTC. To stay within the free allocation, keep the account on Workers Free without paid AI credits. When the quota is exhausted, support uses the local classifier. Each API response reports the selector that actually ran.
+Review the account’s [Workers AI plan and usage limits](https://developers.cloudflare.com/workers-ai/platform/pricing/) before enabling remote inference. When the quota is exhausted, support uses the local classifier. Each API response reports the selector that actually ran.
 
 Run `EXPECT_REMOTE_AI=true npm run smoke` with the test client pointed at the configured service. This requires both support questions to report `workers-ai` and fails if either uses the fallback. The standard smoke test accepts either path.
 
@@ -83,7 +83,7 @@ The direct configuration takes precedence over a separate Worker. The [Workers A
 
 ## Release checks
 
-1. Open the app in a fresh private window. The role cards, `/docs`, `/docs-json` and `/api/health` must work without a hosting login.
-2. With the target environment's mock webhook key configured privately, run `BASE_URL=https://<app-host> npm run smoke`. Use the origin without a trailing slash. The script creates an isolated test market and one synthetic delivery. It uses HTTP only.
-3. Run `BASE_URL=https://<app-host> npm run test:browser` to exercise checkout, shared role tabs, the live order and final delivery in a fresh browser context.
+1. Verify `/docs`, `/docs-json` and `/api/health` on the target host. The following checks are for an isolated test deployment. The smoke test needs `ENABLE_EVAL=true` and the four-role browser test needs `ENABLE_DEMO=true`.
+2. With the target environment's mock webhook key configured privately, run `BASE_URL=https://demo.example.com npm run smoke`. Replace the example origin with the target URL without a trailing slash. The script creates an isolated test market and one synthetic delivery. It uses HTTP only.
+3. Run `BASE_URL=https://demo.example.com npm run test:browser` to exercise checkout, shared role tabs, the live order and final delivery in a fresh browser context.
 4. Keep direct database tests, capacity tests and worker restart checks in a controlled test environment. The [CI workflow](../.github/workflows/ci.yml) runs the HTTP, integration and browser tests on PostgreSQL with PostGIS before building the container on pushes to main.
