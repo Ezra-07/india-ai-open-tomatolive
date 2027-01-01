@@ -2,7 +2,7 @@
 
 Tomato Live is a food delivery dispatch and tracking system. When a restaurant marks an order ready, Tomato Live offers it to the nearest available rider with room to carry it. Customers can follow the rider on a live map and see the estimated arrival time update as the delivery progresses.
 
-[Quick start](#quick-start) · [Architecture](ARCHITECTURE.md) · [API reference](docs/api.md) · [Benchmarks](docs/verification.md) · [CI runs](https://github.com/Ezra-07/india-ai-open-tomatolive/actions/workflows/ci.yml)
+[Quick start](#quick-start) · [Architecture](ARCHITECTURE.md) · [API reference](docs/api.md) · [Benchmarks](docs/verification.md) · [CI runs](https://github.com/Ezra-07/tomato-live/actions/workflows/ci.yml)
 
 ![Tomato Live role selector with customer, restaurant, rider and operations views](docs/landing.png)
 
@@ -20,8 +20,8 @@ The [simulator](docs/verification.md#dispatch-benchmark) placed 300 orders over 
 Install Docker with Compose v2 or later and Node.js 22.14 or later. No cloud account or API key is needed.
 
 ```sh
-git clone https://github.com/Ezra-07/india-ai-open-tomatolive.git
-cd india-ai-open-tomatolive
+git clone https://github.com/Ezra-07/tomato-live.git
+cd tomato-live
 node scripts/setup.mjs
 docker compose up --build --wait
 ```
